@@ -15,7 +15,7 @@ versions and will not work anywhere else.
 |-----------|---------|
 | `regmsgd`, `regmsg`, `regmsg_shell` | Proprietary (`LicenseRef-regmsg`). See [LICENSE.md](LICENSE.md) |
 | Lua launch generators and controller action tables (readable in each archive) | Proprietary. You may change them on your own device but not distribute modified copies. See [LICENSE.md](LICENSE.md) |
-| `libdrmhook.so`, `S06regmsgd`, and regmsg's original code inside the programs | MIT |
+| `libdrmhook.so` (source in [`src/libdrmhook/`](src/libdrmhook/)), `S06regmsgd`, and regmsg's original code inside the programs | MIT |
 | Crates, Lua 5.4 and jemalloc compiled into the binaries | Their own permissive licences |
 
 Each archive carries the licence (`/usr/share/regmsg/LICENSE`) and the
@@ -25,23 +25,26 @@ The rest of REG-Linux (kernel, Buildroot tree, board support, patches) is
 GPL-2.0 or another open-source licence. Its source is published at
 https://github.com/REG-Linux/REG-Linux.
 
-## Integrity checks
+## Customising your system
 
-regmsgd checks that its own binary and a few REG-Linux boot and branding files
-have not been modified, and that no debugger or tracer is attached. If a check fails,
-game launching and scraping with our credentials stop working, without any warning.
-Editing the launch generators or action tables does not trigger these checks.
-LICENSE.md section 3 also addresses this subject.
+You may customise your own REG-Linux system in any way, for your own use:
+the launch generators and action tables, init scripts, the boot splash,
+themes, any other software, and regmsg itself. What you may not do is
+redistribute regmsg outside official REG-Linux images and official
+REG-Linux repositories, or distribute modified copies. See
+[LICENSE.md](LICENSE.md).
 
-The checked files are:
+## Self-check
 
-- `/usr/bin/regmsgd`
-- `/etc/init.d/S06regmsgd`
-- `/etc/init.d/S002plymouth`
-- `/etc/plymouth/plymouthd.conf`
-- `/usr/share/plymouth/themes/reglinux-arcade/reglinux-arcade.plymouth`
-- `/usr/share/plymouth/themes/reglinux-arcade/logo_frame_9.png`
+regmsgd checks a hash of its own executable when it starts. If the
+executable has been modified, the REG-Linux ScreenScraper and
+RetroAchievements application credentials built into it stay locked, and
+the daemon logs a warning saying so: scraping from ScreenScraper and the
+frontend's RetroAchievements screens stop working. Everything else,
+including launching games, other scraping sources and achievements inside
+the emulators, works as usual.
 
-This applies to edits made on a device and to images built with these
-binaries: the boot-splash files come from `package/boot/plymouth/` in the
-REG-Linux tree, so changing them there breaks a self-built image too.
+Nothing else is checked. Changing the generators, init scripts, the boot
+splash or any other file has no effect. regmsgd does not delete, encrypt
+or upload anything, and never contacts a server to make this decision.
+LICENSE.md section 3 says the same.
