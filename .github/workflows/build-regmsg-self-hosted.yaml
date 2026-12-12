@@ -325,7 +325,7 @@ jobs:
             cd "${{ github.workspace }}"
             repo=REG-Linux/regmsg-binaries
             gh release view "${regmsgversion}" -R "${repo}" >/dev/null 2>&1 \
-              || gh release create "${regmsgversion}" -R "${repo}" --title "regmsg binaries (${regmsgversion})" --generate-notes --latest=false >/dev/null 2>&1 \
+              || gh release create "${regmsgversion}" -R "${repo}" --title "regmsg binaries (${regmsgversion})" --notes "regmsg ${regmsgversion} for REG-Linux. One archive per CPU target; see the README." --latest=false >/dev/null 2>&1 \
               || gh release view "${regmsgversion}" -R "${repo}" >/dev/null 2>&1 \
               || echo "::warning::could not create release ${regmsgversion}; create_release will"
             for try in 1 2 3; do
@@ -416,7 +416,7 @@ jobs:
           set -euo pipefail
           repo=REG-Linux/regmsg-binaries
           gh release view "${VER}" -R "${repo}" >/dev/null 2>&1 \
-            || gh release create "${VER}" -R "${repo}" --title "regmsg binaries (${VER})" --generate-notes
+            || gh release create "${VER}" -R "${repo}" --title "regmsg binaries (${VER})" --notes "regmsg ${VER} for REG-Linux. One archive per CPU target; see the README."
           gh release upload "${VER}" artifacts/reglinux-msg-"${VER}"-* -R "${repo}" --clobber
           gh release edit "${VER}" -R "${repo}" --latest --prerelease=false
 
