@@ -215,7 +215,45 @@ jobs:
             echo "reglinux-msg-${regmsgversion}-${{ matrix.cpu }}.tar.xz already released; skipping"
             skip=y
           fi
-          if [ -z "$skip" ]; then
+
+          # Every family but xburst builds in plain Docker with regmsg's own
+          # tools/prebuilt/build.sh, a few minutes instead of a Buildroot
+          # toolchain build. A regmsg version from before that script falls
+          # back to Buildroot below, as does xburst (Rust Tier 3, REG-rust-std).
+          built=
+          if [ -z "$skip" ] && [ "${{ matrix.cpu }}" != xburst ]; then
+            full="$(sed -n 's/^REGLINUX_MSG_VERSION[[:space:]]*=[[:space:]]*\([0-9a-fA-F]\{40\}\).*/\1/p' package/system/reglinux-msg/reglinux-msg.mk)"
+            [ -n "${full}" ] || { echo "Could not parse the full regmsg commit"; exit 1; }
+            src="${RUNNER_TEMP}/regmsg-src"
+            out="${RUNNER_TEMP}/prebuilt-out"
+            rm -rf "${src:?}"
+            # A cancelled run can leave root-owned files from the containers.
+            [ -d "${out}" ] && docker run --rm -v "${RUNNER_TEMP}":/t alpine:3.21 rm -rf /t/prebuilt-out
+            git init -q "${src}"
+            git -C "${src}" fetch -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/REG-Linux/regmsg" "${full}"
+            git -C "${src}" checkout -q FETCH_HEAD
+            if [ -f "${src}/tools/prebuilt/build.sh" ]; then
+              # Same house keys file reglinux-msg.mk downloads. Without it
+              # the build still works, with empty scraper credentials.
+              keys="${RUNNER_TEMP}/keys.txt"
+              curl -fsSL -H "Authorization: token ${GH_TOKEN}" -o "${keys}" "https://raw.githubusercontent.com/REG-Linux/keys/main/key.txt" || :
+              keyarg=
+              if [ -s "${keys}" ]; then keyarg="-k ${keys}"; else echo "::warning::keys.txt is empty -- check REG_TOKEN"; fi
+              status=0
+              VERSION="${regmsgversion}" bash "${src}/tools/prebuilt/build.sh" ${keyarg} -o "${out}" -j 1 "${{ matrix.cpu }}" || status=$?
+              rm -f "${keys}"
+              if [ "${status}" -ne 0 ]; then
+                tail -n 60 "${out}/logs/${{ matrix.cpu }}.log"
+                exit 1
+              fi
+              mv "${out}/reglinux-msg-${regmsgversion}-${{ matrix.cpu }}.tar.xz" "${{ github.workspace }}/"
+              built=y
+            else
+              echo "regmsg ${regmsgversion} has no tools/prebuilt; building in Buildroot"
+            fi
+          fi
+
+          if [ -z "$skip" ] && [ -z "$built" ]; then
             # Patch Makefile to use 'reglinux-build:latest' docker image from ghcr.io
             sed -i '/^DOCKER_REPO/ s|reglinux|ghcr.io/reg-linux|' Makefile
             sed -i '/ build . -t /d' Makefile
@@ -279,6 +317,9 @@ jobs:
             # targets must stay as the package wrote them.
             XZ_OPT=-9 tar -cJf "${{ github.workspace }}/reglinux-msg-${regmsgversion}-${{ matrix.cpu }}.tar.xz" \
               --transform='flags=rh;s|^per-package/reglinux-msg/||' --verbatim-files-from -T reglinux-msg-filelist.txt || :
+          fi
+
+          if [ -z "$skip" ]; then
             echo "dorelease=true" >> "$GITHUB_OUTPUT"
 
             # Publish this leg's tarball right away rather than waiting for the
@@ -313,7 +354,10 @@ jobs:
         uses: actions/upload-artifact@v7.0.0
         with:
           name: full-build-log-${{ matrix.target }}
-          path: ${{ github.workspace }}/output/${{ matrix.target }}/build/full-build.log
+          path: |
+            ${{ github.workspace }}/output/${{ matrix.target }}/build/full-build.log
+            ${{ runner.temp }}/prebuilt-out/logs/
+          if-no-files-found: ignore
 
   create_release:
     name: Create release
