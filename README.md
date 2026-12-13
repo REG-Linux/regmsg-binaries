@@ -43,8 +43,9 @@ package unpacks:
 | `riscv` | riscv64, glibc |
 | `x86_64` | x86-64, glibc |
 
-All but `xburst` are built in Docker by regmsg's `tools/prebuilt/build.sh`;
-`xburst` is built in Buildroot. Older releases have 19 archives, one per CPU.
+They are built in Docker by regmsg's `tools/prebuilt/build.sh`. `xburst`
+links against a sysroot built from REG-Linux, published here as the
+`sysroot-xburst-*` releases. Older releases have 19 archives, one per CPU.
 
 Older releases may be removed. Use the release your REG-Linux version
 pins.
