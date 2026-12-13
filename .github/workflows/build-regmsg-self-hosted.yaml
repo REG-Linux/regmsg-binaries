@@ -126,70 +126,35 @@ jobs:
     needs: prepare
     strategy:
       matrix:
-        cpu: [arm1176jzf_s, cortex_a7, cortex_a9, cortex_a15_a7, cortex_a17, cortex_a35, cortex_a53, cortex_a55, cortex_a72, cortex_a72_a53, cortex_a73_a53, cortex_a75_a55, cortex_a76, cortex_a76_a55, xburst, riscv, saphira, x86_64, x86_64_v3]
+        # One archive per ABI family; reglinux-msg.mk maps every board to one.
+        cpu: [arm1176jzf_s, cortex_a9, cortex_a53, cortex_a72_a53, cortex_a76_a55, xburst, riscv, x86_64]
         include:
-          # MUSL 32 bit
+          # armv6, musl: bcm2835
           - target: bcm2835
             cpu: arm1176jzf_s
-          # arch: armhf-musl
-          - target: h3
-            cpu: cortex_a7
-          # arch: armv7-musl
+          # armv7, musl: every a7/a9/a15/a17 board
           - target: s812
             cpu: cortex_a9
-          # arch: armv7-musl
-          - target: odroidxu4
-            cpu: cortex_a15_a7
-          # arch: armv7-musl
-          - target: rk3288
-            cpu: cortex_a17
-          # arch: armv7-musl
-          # MUSL 64 bit
-          - target: rk3326
-            cpu: cortex_a35
-          # arch: aarch64-musl
+          # aarch64, musl: every a35/a53 board
           - target: h616
             cpu: cortex_a53
-          # arch: aarch64-musl
-          # jz4770 uses the official rustc plus REG-rust-std's prebuilt std
-          # (Tier 3 target), so its leg no longer builds rustc from source.
-          - target: jz4770
-            cpu: xburst
-          # arch: mipsel-musl
-          # GLIBC
-          - target: rk3568
-            cpu: cortex_a55
-          # arch: aarch64-glibc
-          - target: bcm2711
-            cpu: cortex_a72
-          # arch: aarch64-glibc
+          # aarch64, glibc, ARMv8.0, 4 KiB jemalloc: a55, a57_a53, a72, a72_a53,
+          # a73_a53, a75_a55
           - target: rk3399
             cpu: cortex_a72_a53
-          # arch: aarch64-glibc
-          - target: s922x
-            cpu: cortex_a73_a53
-          # arch: aarch64-glibc
-          - target: sdm845
-            cpu: cortex_a75_a55
-          # arch: aarch64-glibc
-          - target: bcm2712
-            cpu: cortex_a76
-          # arch: aarch64-glibc
+          # aarch64, glibc, ARMv8.2, 16 KiB jemalloc: a76, a76_a55, x3, saphira
           - target: sm8250
             cpu: cortex_a76_a55
-          # arch: aarch64-glibc
+          # mipsel, musl. jz4770 uses the official rustc plus REG-rust-std's
+          # prebuilt std (Tier 3 target), so it does not build rustc.
+          - target: jz4770
+            cpu: xburst
+          # riscv64, glibc
           - target: jh7110
             cpu: riscv
-          # arch: riscv-glibc
-          - target: asahi
-            cpu: saphira
-          # arch: asahi-glibc
+          # x86_64, glibc (x86_64_v3 boards too)
           - target: x86_64
             cpu: x86_64
-          # arch: x86_64-glibc
-          - target: x86_64_v3
-            cpu: x86_64_v3
-          # arch: x86_64-glibc
       fail-fast: false
 
     steps:

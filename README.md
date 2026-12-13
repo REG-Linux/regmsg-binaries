@@ -28,12 +28,22 @@ https://github.com/REG-Linux/REG-Linux.
 ## Releases
 
 Each release is tagged with the first 7 characters of the regmsg commit it
-was built from (e.g. `2a27068`). It holds one archive per CPU target,
+was built from (e.g. `2a27068`). It holds one archive per ABI family,
 `reglinux-msg-<tag>-<cpu>.tar.xz`, which REG-Linux's `reglinux-msg`
-package unpacks. Targets: arm1176jzf_s, cortex_a7, cortex_a9,
-cortex_a15_a7, cortex_a17, cortex_a35, cortex_a53, cortex_a55, cortex_a72,
-cortex_a72_a53, cortex_a73_a53, cortex_a75_a55, cortex_a76,
-cortex_a76_a55, xburst, riscv, saphira, x86_64, x86_64_v3.
+package unpacks:
+
+| Archive | Boards |
+|---------|--------|
+| `arm1176jzf_s` | armv6, musl |
+| `cortex_a9` | armv7, musl (Cortex-A7/A9/A15/A17) |
+| `cortex_a53` | aarch64, musl (Cortex-A35/A53) |
+| `cortex_a72_a53` | aarch64, glibc, 4 KiB pages (Cortex-A55/A57/A72/A73/A75) |
+| `cortex_a76_a55` | aarch64, glibc, ARMv8.2+ big cores, 4 or 16 KiB pages (Cortex-A76/X3, Apple) |
+| `xburst` | mipsel, musl |
+| `riscv` | riscv64, glibc |
+| `x86_64` | x86-64, glibc |
+
+Older releases have 19 archives, one per CPU.
 
 Older releases may be removed. Use the release your REG-Linux version
 pins.
