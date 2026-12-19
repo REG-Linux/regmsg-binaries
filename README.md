@@ -61,8 +61,9 @@ REG-Linux repositories, or distribute modified copies. See
 
 ## Self-check
 
-regmsgd checks a hash of its own executable when it starts. If the
-executable has been modified, the REG-Linux ScreenScraper and
+regmsgd checks a hash of its own executable when it starts, and that it
+runs from `/usr/bin/regmsgd`. If the executable has been modified or runs
+from anywhere else, the REG-Linux ScreenScraper and
 RetroAchievements application credentials built into it stay locked, and
 the daemon logs a warning saying so: scraping from ScreenScraper and the
 frontend's RetroAchievements screens stop working. Everything else,
