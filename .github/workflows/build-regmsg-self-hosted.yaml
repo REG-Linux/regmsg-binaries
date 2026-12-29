@@ -7,6 +7,9 @@ on:
         description: 'Skip CPUs whose tarball is already on the release (off: rebuild all and recreate the release)'
         type: boolean
         default: true
+  # REG-WIP's trigger-regmsg-compiler.yaml, on every reglinux-msg change in wip
+  repository_dispatch:
+    types: [trigger-workflow]
 
 concurrency:
     group: ${{ github.repository }}-${{ github.workflow }}
@@ -21,9 +24,40 @@ env:
   LANGUAGE: en_US:en
   LC_ALL: en_US.UTF-8
   FORCE_UNSAFE_CONFIGURE: 1
-  SKIP_EXISTING: ${{ inputs.skip_existing && 'true' || 'false' }}
+  # Only a manual run can skip: a dispatch from REG-WIP always rebuilds, since
+  # the same regmsg version can ship with different packaging (e.g. plymouth).
+  SKIP_EXISTING: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_existing && 'true' || 'false' }}
 
 jobs:
+  # The self-hosted runners when one of them is online, else GitHub's. On
+  # GitHub, only tools/prebuilt (a few minutes a family): no Buildroot build,
+  # which takes far too many Actions minutes (the old build-regmsg.yaml). The
+  # runners stay in use even when busy: the jobs wait for them.
+  pick-runner:
+    name: Pick the runners
+    runs-on: ubuntu-latest
+    outputs:
+      runs-on: ${{ steps.pick.outputs.runs-on }}
+      hosted: ${{ steps.pick.outputs.hosted }}
+    steps:
+      - name: Pick
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.REG_TOKEN }}
+        run: |
+          online="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runners" \
+                      --jq '[.runners[] | select(.status == "online")] | length' 2>/dev/null || echo unknown)"
+          echo "self-hosted runners online: ${online}"
+          if [ "${online}" = 0 ]; then
+            echo "::warning::no self-hosted runner online: building on GitHub, tools/prebuilt only"
+            echo 'runs-on="ubuntu-latest"' >> "$GITHUB_OUTPUT"
+            echo 'hosted=true' >> "$GITHUB_OUTPUT"
+          else
+            # unknown (no right to list them): the runners, as before
+            echo 'runs-on="self-hosted"' >> "$GITHUB_OUTPUT"
+            echo 'hosted=false' >> "$GITHUB_OUTPUT"
+          fi
+
   # Warm the shared download directory once, so the legs find the sources
   # there instead of all fetching the same tarballs at the same time. The
   # hosted build-regmsg.yaml hands them over as an artifact because its legs
@@ -35,7 +69,8 @@ jobs:
   # their own ~27 MB on top.
   prepare:
     name: Prepare shared downloads
-    runs-on: self-hosted
+    needs: pick-runner
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runs-on) }}
     steps:
       # Every job calls gh (release create/upload/delete). The self-hosted
       # runners are not all provisioned the same way: one without gh made
@@ -76,7 +111,9 @@ jobs:
           token: ${{ secrets.REG_TOKEN }}
           submodules: true
 
+      # For the Buildroot fallback only, which GitHub's runners do not run
       - name: Download sources
+        if: ${{ needs.pick-runner.outputs.hosted != 'true' }}
         env:
           GH_TOKEN: ${{ secrets.REG_TOKEN }}
         run: |
@@ -122,8 +159,8 @@ jobs:
 
   compile-regmsg:
     name: Compile regmsg
-    runs-on: self-hosted
-    needs: prepare
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runs-on) }}
+    needs: [pick-runner, prepare]
     strategy:
       matrix:
         # One archive per ABI family; reglinux-msg.mk maps every board to one.
@@ -203,6 +240,7 @@ jobs:
         id: compile_regmsg_step
         env:
           GH_TOKEN: ${{ secrets.REG_TOKEN }}
+          HOSTED: ${{ needs.pick-runner.outputs.hosted }}
         run: |
           git config user.name "${{ github.repository_owner }}"
           git config user.email "${{ github.repository_owner }}@users.noreply.github.com"
@@ -254,6 +292,11 @@ jobs:
             else
               echo "regmsg ${regmsgversion} cannot build ${{ matrix.cpu }} with tools/prebuilt; building in Buildroot"
             fi
+          fi
+
+          if [ -z "$skip" ] && [ -z "$built" ] && [ "${HOSTED}" = true ]; then
+            echo "::error::${{ matrix.cpu }} needs the Buildroot build, not run on GitHub's runners: start this workflow again once a self-hosted runner is online"
+            exit 1
           fi
 
           if [ -z "$skip" ] && [ -z "$built" ]; then
@@ -364,9 +407,9 @@ jobs:
 
   create_release:
     name: Create release
-    needs: compile-regmsg
-    if: ${{ !cancelled() }}
-    runs-on: self-hosted
+    needs: [pick-runner, compile-regmsg]
+    if: ${{ !cancelled() && needs.pick-runner.result == 'success' }}
+    runs-on: ${{ fromJSON(needs.pick-runner.outputs.runs-on) }}
     steps:
       # Every job calls gh (release create/upload/delete). The self-hosted
       # runners are not all provisioned the same way: one without gh made
